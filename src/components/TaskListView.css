@@ -133,3 +133,39 @@
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
+
+/* ─── Started Today Section Separator & Empty Banner ─── */
+.started-separator {
+  cursor: pointer;
+}
+
+.started-separator-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #0ea5e9;
+  transition: opacity 0.15s ease;
+}
+
+.started-separator:hover .started-separator-label {
+  opacity: 0.8;
+}
+
+.separator-caret {
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.untouched-empty-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  margin: 4px 12px;
+  border-radius: 6px;
+  background: rgba(14, 165, 233, 0.08);
+  border: 1px dashed rgba(14, 165, 233, 0.35);
+  color: #0ea5e9;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}

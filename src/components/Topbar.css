@@ -146,6 +146,17 @@
   background: linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(99, 102, 241, 0.1));
 }
 
+/* ─── Split Untouched Tasks Button ─── */
+.split-untouched-on {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(14, 165, 233, 0.06));
+  border-color: #0ea5e9;
+  color: #0ea5e9;
+}
+
+.split-untouched-on:hover {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(14, 165, 233, 0.1));
+}
+
 /* ─── Search Bar ─── */
 .search-wrapper {
   position: relative;

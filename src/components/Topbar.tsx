@@ -9,7 +9,7 @@ type SearchResult =
   | { kind: 'project'; project: Project };
 
 export const Topbar: React.FC = () => {
-  const { activeTab, setActiveTab, setSettingsOpen, addTask, activeProjectId, projects, tasks, setActiveProject, setHighlightedTaskId, setTimelineJumpTaskId, selectedTaskId, setSelectedTaskId, user, signInWithGoogle, showCompleted, toggleShowCompleted, isProjectDetailOpen, setProjectDetailOpen, notificationVolume, cycleNotificationVolume } = useTaskStore();
+  const { activeTab, setActiveTab, setSettingsOpen, addTask, activeProjectId, projects, tasks, setActiveProject, setHighlightedTaskId, setTimelineJumpTaskId, selectedTaskId, setSelectedTaskId, user, signInWithGoogle, showCompleted, toggleShowCompleted, splitUntouchedTasks, toggleSplitUntouchedTasks, isProjectDetailOpen, setProjectDetailOpen, notificationVolume, cycleNotificationVolume } = useTaskStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [searchHighlightIndex, setSearchHighlightIndex] = useState(0);
@@ -313,6 +313,19 @@ export const Topbar: React.FC = () => {
             通知音:{notificationVolume === 'off' ? '切' : notificationVolume === 'low' ? '小' : notificationVolume === 'medium' ? '中' : '大'}
           </span>
         </button>
+
+        {/* Split Untouched vs Started Tasks Today */}
+        {activeTab === 'list' && (
+          <button
+            id="toggle-split-untouched-btn"
+            className={`toggle-completed-btn${splitUntouchedTasks ? ' split-untouched-on' : ''}`}
+            onClick={toggleSplitUntouchedTasks}
+            title={splitUntouchedTasks ? '未着手と着手済みの分離をOFFにする' : '本日のTIMEが0の未着手タスクを上段に分離する'}
+          >
+            <span className="toggle-completed-icon">⏱</span>
+            <span className="toggle-completed-label">{splitUntouchedTasks ? '未着手を上段' : '未着手分離:切'}</span>
+          </button>
+        )}
 
         {/* Toggle Completed Tasks */}
         <button

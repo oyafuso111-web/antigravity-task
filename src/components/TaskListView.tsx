@@ -146,8 +146,10 @@ export const TaskListView: React.FC = () => {
     tasks, projects, tags, addProject, addTag, addTask, activeProjectId,
     columnOrder, columnWidths, setColumnWidth,
     sortColumn, sortDirection, secondarySortColumn, secondarySortDirection, setSortConfig,
-    showCompleted
+    showCompleted, splitUntouchedTasks
   } = useTaskStore();
+
+  const [isStartedCollapsed, setIsStartedCollapsed] = useState(false);
 
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskProjectId, setNewTaskProjectId] = useState<string | null>(null);
@@ -594,6 +596,26 @@ export const TaskListView: React.FC = () => {
   // after changing its project / priority / date.
   const activeTasks = useDeferredSort(activeTasksSorted, (t) => t.id);
 
+  const nowDate = new Date();
+  const todayStr = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+  const isSplitActive = splitUntouchedTasks && activeProjectId !== 'completed';
+
+  const { untouchedTasks, startedTodayTasks } = useMemo(() => {
+    if (!isSplitActive) {
+      return { untouchedTasks: activeTasks, startedTodayTasks: [] as Task[] };
+    }
+    const untouched: Task[] = [];
+    const started: Task[] = [];
+    for (const task of activeTasks) {
+      if ((task.dailyLogs?.[todayStr] || 0) > 0) {
+        started.push(task);
+      } else {
+        untouched.push(task);
+      }
+    }
+    return { untouchedTasks: untouched, startedTodayTasks: started };
+  }, [activeTasks, isSplitActive, todayStr]);
+
   const completedTasks = useMemo(() => {
     if (!showCompleted || activeProjectId === 'completed') return [];
 
@@ -713,13 +735,20 @@ export const TaskListView: React.FC = () => {
       {/* Task List */}
       <div className="task-list" onKeyDown={handleGridNavigation}>
         <SortableContext
-          items={activeTasks.map(t => t.id)}
+          items={untouchedTasks.map(t => t.id)}
           strategy={verticalListSortingStrategy}
         >
-          {activeTasks.map((task) => (
+          {untouchedTasks.map((task) => (
             <TaskItem key={task.id} task={task} />
           ))}
         </SortableContext>
+
+        {isSplitActive && untouchedTasks.length === 0 && startedTodayTasks.length > 0 && (
+          <div className="untouched-empty-banner">
+            <span>✓</span>
+            <span>本日の未着手タスクはありません</span>
+          </div>
+        )}
 
         {/* Add Task Input (now inside scrollable list) */}
         {activeProjectId !== 'completed' && (
@@ -1137,6 +1166,34 @@ export const TaskListView: React.FC = () => {
               }
             })}
           </div>
+        )}
+
+        {/* Started Today Section */}
+        {isSplitActive && startedTodayTasks.length > 0 && (
+          <>
+            <div
+              className="completed-separator started-separator"
+              onClick={() => setIsStartedCollapsed(prev => !prev)}
+              title={isStartedCollapsed ? 'クリックして展開' : 'クリックして折りたたむ'}
+            >
+              <span className="completed-separator-line" />
+              <span className="completed-separator-label started-separator-label">
+                <span className="separator-caret">{isStartedCollapsed ? '▸' : '▾'}</span>
+                着手済み・本日の計測あり（{startedTodayTasks.length}）
+              </span>
+              <span className="completed-separator-line" />
+            </div>
+            {!isStartedCollapsed && (
+              <SortableContext
+                items={startedTodayTasks.map(t => t.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {startedTodayTasks.map((task) => (
+                  <TaskItem key={task.id} task={task} />
+                ))}
+              </SortableContext>
+            )}
+          </>
         )}
 
         {/* Completed Tasks Section */}

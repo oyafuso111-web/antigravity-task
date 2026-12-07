@@ -26,6 +26,7 @@ interface TaskStore {
   timelineJumpTaskId: string | null;
   weekStartsOn: 0 | 1;
   showCompleted: boolean;
+  splitUntouchedTasks: boolean;
   isProjectDetailOpen: boolean;
   notificationVolume: NotificationVolume;
 
@@ -65,6 +66,7 @@ interface TaskStore {
   setTimelineJumpTaskId: (id: string | null) => void;
   setWeekStartsOn: (start: 0 | 1) => void;
   toggleShowCompleted: () => void;
+  toggleSplitUntouchedTasks: () => void;
   setProjectDetailOpen: (isOpen: boolean) => void;
   cycleNotificationVolume: () => void;
   addProjectComment: (projectId: string, text: string) => void;
@@ -403,6 +405,14 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   timelineJumpTaskId: null,
   weekStartsOn: 0,
   showCompleted: true,
+  splitUntouchedTasks: (() => {
+    try {
+      const saved = localStorage.getItem('antigravity_split_untouched_tasks');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  })(),
   isProjectDetailOpen: false,
   notificationVolume: (localStorage.getItem('antigravity_notification_volume') as NotificationVolume) || 'low',
   columnOrder: ['name', 'project', 'time', 'estimatedMinutes', 'tags', 'priority', 'date', 'createdAt'],
@@ -724,6 +734,11 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
   setTimelineJumpTaskId: (id) => set({ timelineJumpTaskId: id }),
   setWeekStartsOn: (start) => set({ weekStartsOn: start }),
   toggleShowCompleted: () => set((state) => ({ showCompleted: !state.showCompleted })),
+  toggleSplitUntouchedTasks: () => set((state) => {
+    const next = !state.splitUntouchedTasks;
+    try { localStorage.setItem('antigravity_split_untouched_tasks', String(next)); } catch { /* */ }
+    return { splitUntouchedTasks: next };
+  }),
   setProjectDetailOpen: (isOpen) => set({ isProjectDetailOpen: isOpen }),
   cycleNotificationVolume: () => set((state) => {
     const order: NotificationVolume[] = ['off', 'low', 'medium', 'high'];
