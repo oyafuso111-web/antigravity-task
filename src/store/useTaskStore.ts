@@ -132,6 +132,71 @@ const getLocalDateStr = (d: Date = new Date()) => {
 let _pauseTimerRunning = false;
 let _isFetchingInitialData = false;
 
+const TASKS_PAGE_SIZE = 1000;
+const MAX_TASK_FETCH_PAGES = 50; // Safety guard against infinite loops
+
+/**
+ * Fetch tasks in pages using `.range()` so Supabase/PostgREST's server-side
+ * `max_rows` limit (default 1000) never silently truncates the result set.
+ * Pass `maxRows: null` to fetch all matching rows.
+ */
+const fetchTasksByCompletion = async (
+  completed: boolean,
+  maxRows: number | null
+): Promise<{ data: any[]; error: any | null }> => {
+  const rows: any[] = [];
+  let offset = 0;
+  let totalCount: number | null = null;
+
+  for (let page = 0; page < MAX_TASK_FETCH_PAGES; page++) {
+    const remaining = maxRows !== null ? maxRows - rows.length : TASKS_PAGE_SIZE;
+    if (remaining <= 0) break;
+
+    const batchSize = Math.min(TASKS_PAGE_SIZE, remaining);
+    const query = page === 0
+      ? supabase.from('tasks').select('*', { count: 'exact' })
+      : supabase.from('tasks').select('*');
+
+    const { data, error, count } = await query
+      .eq('completed', completed)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
+      .range(offset, offset + batchSize - 1);
+
+    if (error) {
+      return { data: [], error };
+    }
+
+    if (page === 0 && typeof count === 'number') {
+      totalCount = count;
+    }
+
+    const batch = data || [];
+    if (batch.length === 0) {
+      break;
+    }
+
+    rows.push(...batch);
+    offset += batch.length;
+
+    const targetTotal =
+      totalCount !== null
+        ? (maxRows !== null ? Math.min(totalCount, maxRows) : totalCount)
+        : null;
+
+    if (targetTotal !== null) {
+      if (rows.length >= targetTotal) break;
+    } else if (batch.length < batchSize) {
+      break;
+    }
+  }
+
+  return {
+    data: maxRows !== null ? rows.slice(0, maxRows) : rows,
+    error: null,
+  };
+};
+
 // Mapping Helpers
 // Strip undefined values to prevent Supabase from overwriting existing data with null
 const stripUndefined = (obj: Record<string, unknown>): Record<string, unknown> => {
@@ -579,25 +644,15 @@ export const useTaskStore = create<TaskStore>((set, get) => ({
     console.log('[fetchInitialData] Fetching data for user:', user.id);
 
     // -----------------------------------------------------------------------
-    // Fetch tasks in two batches to avoid the Supabase default 1000-row limit:
+    // Fetch tasks in paginated batches using `.range()` to bypass Supabase's
+    // default server-side max_rows limit (1000 rows per request):
     //   1. ALL incomplete tasks (the user always needs to see these)
     //   2. Completed tasks (capped at 2000, newest first)
-    // Both batches are sorted by created_at DESC so the newest data is never
-    // cut off by the row limit.
+    // Both batches are sorted by created_at DESC, id ASC for stable paging.
     // -----------------------------------------------------------------------
     const [incompleteRes, completedRes, projectsRes, tagsRes] = await Promise.all([
-      supabase
-        .from('tasks')
-        .select('*')
-        .eq('completed', false)
-        .order('created_at', { ascending: false })
-        .limit(5000),
-      supabase
-        .from('tasks')
-        .select('*')
-        .eq('completed', true)
-        .order('created_at', { ascending: false })
-        .limit(2000),
+      fetchTasksByCompletion(false, null),
+      fetchTasksByCompletion(true, 2000),
       supabase.from('projects').select('*'),
       supabase.from('tags').select('*')
     ]);
